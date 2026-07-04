@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SimpleSwipe</title>
+  
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/react-router-dom@6/dist/umd/react-router-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    // --- Configuration ---
+    const supabaseUrl = 'YOUR_SUPABASE_URL';
+    const supabaseAnonKey = 'YOUR_SUPABASE_ANON_KEY';
+    const supabase = supabaseLib.createClient(supabaseUrl, supabaseAnonKey);
+
+    // --- Hooks & Components Mapping ---
+    const { useState, useEffect } = React;
+    const { HashRouter, Routes, Route, Navigate, useNavigate } = ReactRouterDOM;
+
+    // --- APP COMPONENTS ---
+
+    function Auth() {
+      const [loading, setLoading] = useState(false);
+      const [email, setEmail] = useState('');
+      const [password, setPassword] = useState('');
+      const navigate = useNavigate();
+
+      const handleAuth = async (e, isSignUp = false) => {
+        e.preventDefault();
+        setLoading(true);
+
+        const { error } = isSignUp
+          ? await supabase.auth.signUp({ email, password })
+          : await supabase.auth.signInWithPassword({ email, password });
+
+        if (error) {
+          alert(error.message);
+        } else {
+          navigate('/setup');
+        }
+        setLoading(false);
+      };
+
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-pink-50 to-blue-50">
+          <div className="w-full max-w-md p-8 bg-white rounded-2xl shadow-xl">
+            <div className="text-center mb-6">
+              <div className="w-16 h-16 bg-gradient-to-r from-pink-500 to-purple-600 rounded-full mx-auto flex items-center justify-center mb-4">
+                <span className="text-white text-2xl">❤️</span>
+              </div>
+              <h1 className="text-3xl font-bold text-gray-800">SimpleSwipe</h1>
+            </div>
+            <form className="space-y-4">
+              <input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full p-4 border border-gray-300 rounded-xl" required />
+              <input type="password" placeholder="Password (min 6 chars)" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full p-4 border border-gray-300 rounded-xl" minLength="6" required />
+              <button type="submit" onClick={(e) => handleAuth(e, false)} disabled={loading} className="w-full py-4 bg-purple-600 text-white rounded-xl">Sign In</button>
+              <button type="button" onClick={(e) => handleAuth(e, true)} disabled={loading} className="w-full py-4 bg-gray-800 text-white rounded-xl mt-2">Create Account</button>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    function ProfileSetup() {
+      const [loading, setLoading] = useState(false);
+      const [profile, setProfile] = useState({ name: '', age: '', bio: '', gender: 'male', seeking: ['female'] });
+      const navigate = useNavigate();
+
+      useEffect(() => { checkExistingProfile(); }, []);
+
+      const checkExistingProfile = async () => {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return;
+        const { data } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+        if (data) { setProfile(data); navigate('/swipe'); }
+      };
+
+      const saveProfile = async (e) => {
+        e.preventDefault();
+        setLoading(true);
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return;
+        const { error } = await supabase.from('profiles').upsert({ id: user.id, ...profile, age: parseInt(profile.age) || 18 });
+        if (error) alert('Error: ' + error.message);
+        else navigate('/swipe');
+        setLoading(false);
+      };
+
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-pink-50 to-blue-50 p-4">
+          <div className="w-full max-w-md p-6 bg-white rounded-2xl shadow-xl">
+             <h2 className="text-2xl font-bold mb-4">Tell us about you</h2>
+             <form onSubmit={saveProfile} className="space-y-4">
+               <input placeholder="First Name" value={profile.name} onChange={(e) => setProfile({...profile, name: e.target.value})} className="w-full p-4 border rounded-xl" required />
+               <input type="number" placeholder="Age" value={profile.age} onChange={(e) => setProfile({...profile, age: e.target.value})} className="w-full p-4 border rounded-xl" required />
+               <button type="submit" className="w-full py-4 bg-purple-600 text-white rounded-xl">Save & Start Swiping</button>
+             </form>
+          </div>
+        </div>
+      );
+    }
+
+    function Swipe() {
+      return (
+        <div className="min-h-screen flex flex-col items-center justify-center p-4">
+          <h1 className="text-2xl font-bold">Welcome! Swipe UI coming soon.</h1>
+          <button onClick={() => supabase.auth.signOut()} className="mt-4 text-gray-500">Sign out</button>
+        </div>
+      );
+    }
+
+    function App() {
+      const [session, setSession] = useState(null);
+      const [loading, setLoading] = useState(true);
+
+      useEffect(() => {
+        supabase.auth.getSession().then(({ data }) => {
+          setSession(data.session);
+          setLoading(false);
+        });
+        const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, session) => setSession(session));
+        return () => subscription.unsubscribe();
+      }, []);
+
+      if (loading) return <div>Loading...</div>;
+
+      return (
+        <HashRouter>
+          <Routes>
+            <Route path="/auth" element={!session ? <Auth /> : <Navigate to="/setup" />} />
+            <Route path="/setup" element={session ? <ProfileSetup /> : <Navigate to="/auth" />} />
+            <Route path="/swipe" element={session ? <Swipe /> : <Navigate to="/auth" />} />
+            <Route path="*" element={<Navigate to={session ? '/swipe' : '/auth'} />} />
+          </Routes>
+        </HashRouter>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
