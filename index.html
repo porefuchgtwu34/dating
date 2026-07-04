@@ -3,13 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SimpleSwipe</title>
+  <title>SimpleSwipe App</title>
   
   <script src="https://cdn.tailwindcss.com"></script>
+  
   <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
   <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
-  <script src="https://unpkg.com/react-router-dom@6/dist/umd/react-router-dom.development.js"></script>
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  
+  <script src="https://unpkg.com/react-router-dom@6/dist/umd/react-router-dom.development.js"></script>
+  
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -25,8 +28,7 @@
     const { useState, useEffect } = React;
     const { HashRouter, Routes, Route, Navigate, useNavigate } = ReactRouterDOM;
 
-    // --- APP COMPONENTS ---
-
+    // --- AUTH PAGE ---
     function Auth() {
       const [loading, setLoading] = useState(false);
       const [email, setEmail] = useState('');
@@ -36,87 +38,72 @@
       const handleAuth = async (e, isSignUp = false) => {
         e.preventDefault();
         setLoading(true);
-
         const { error } = isSignUp
           ? await supabase.auth.signUp({ email, password })
           : await supabase.auth.signInWithPassword({ email, password });
-
-        if (error) {
-          alert(error.message);
-        } else {
-          navigate('/setup');
-        }
+        if (error) alert(error.message);
+        else navigate('/setup');
         setLoading(false);
       };
 
       return (
-        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-pink-50 to-blue-50">
-          <div className="w-full max-w-md p-8 bg-white rounded-2xl shadow-xl">
+        <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
+          <div className="w-full max-w-sm bg-white p-8 rounded-xl shadow-lg border border-gray-200">
             <div className="text-center mb-6">
-              <div className="w-16 h-16 bg-gradient-to-r from-pink-500 to-purple-600 rounded-full mx-auto flex items-center justify-center mb-4">
-                <span className="text-white text-2xl">❤️</span>
-              </div>
-              <h1 className="text-3xl font-bold text-gray-800">SimpleSwipe</h1>
+              <div className="w-16 h-16 bg-gray-100 rounded-full mx-auto flex items-center justify-center mb-4 text-3xl">👤</div>
+              <h1 className="text-2xl font-bold text-gray-800">Login</h1>
             </div>
             <form className="space-y-4">
-              <input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full p-4 border border-gray-300 rounded-xl" required />
-              <input type="password" placeholder="Password (min 6 chars)" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full p-4 border border-gray-300 rounded-xl" minLength="6" required />
-              <button type="submit" onClick={(e) => handleAuth(e, false)} disabled={loading} className="w-full py-4 bg-purple-600 text-white rounded-xl">Sign In</button>
-              <button type="button" onClick={(e) => handleAuth(e, true)} disabled={loading} className="w-full py-4 bg-gray-800 text-white rounded-xl mt-2">Create Account</button>
+              <input type="email" placeholder="Enter email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full p-3 border rounded-lg" required />
+              <input type="password" placeholder="Enter password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full p-3 border rounded-lg" required />
+              <button type="submit" onClick={(e) => handleAuth(e, false)} disabled={loading} className="w-full p-3 bg-blue-600 text-white rounded-lg font-medium">Login</button>
+              <button type="button" onClick={(e) => handleAuth(e, true)} disabled={loading} className="w-full p-3 bg-gray-800 text-white rounded-lg font-medium">Create Account</button>
             </form>
           </div>
         </div>
       );
     }
 
+    // --- PROFILE SETUP PAGE ---
     function ProfileSetup() {
       const [loading, setLoading] = useState(false);
-      const [profile, setProfile] = useState({ name: '', age: '', bio: '', gender: 'male', seeking: ['female'] });
+      const [profile, setProfile] = useState({ name: '', age: '', bio: '' });
       const navigate = useNavigate();
-
-      useEffect(() => { checkExistingProfile(); }, []);
-
-      const checkExistingProfile = async () => {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) return;
-        const { data } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-        if (data) { setProfile(data); navigate('/swipe'); }
-      };
 
       const saveProfile = async (e) => {
         e.preventDefault();
         setLoading(true);
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return;
-        const { error } = await supabase.from('profiles').upsert({ id: user.id, ...profile, age: parseInt(profile.age) || 18 });
-        if (error) alert('Error: ' + error.message);
-        else navigate('/swipe');
-        setLoading(false);
+        await supabase.from('profiles').upsert({ id: user.id, ...profile });
+        navigate('/swipe');
       };
 
       return (
-        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-pink-50 to-blue-50 p-4">
-          <div className="w-full max-w-md p-6 bg-white rounded-2xl shadow-xl">
-             <h2 className="text-2xl font-bold mb-4">Tell us about you</h2>
-             <form onSubmit={saveProfile} className="space-y-4">
-               <input placeholder="First Name" value={profile.name} onChange={(e) => setProfile({...profile, name: e.target.value})} className="w-full p-4 border rounded-xl" required />
-               <input type="number" placeholder="Age" value={profile.age} onChange={(e) => setProfile({...profile, age: e.target.value})} className="w-full p-4 border rounded-xl" required />
-               <button type="submit" className="w-full py-4 bg-purple-600 text-white rounded-xl">Save & Start Swiping</button>
-             </form>
+        <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
+          <div className="w-full max-w-md bg-white p-6 rounded-xl shadow-lg">
+            <h2 className="text-2xl font-bold mb-4">Complete Profile</h2>
+            <form onSubmit={saveProfile} className="space-y-4">
+              <input placeholder="Name" onChange={(e) => setProfile({...profile, name: e.target.value})} className="w-full p-3 border rounded-lg" required />
+              <input type="number" placeholder="Age" onChange={(e) => setProfile({...profile, age: e.target.value})} className="w-full p-3 border rounded-lg" required />
+              <button type="submit" className="w-full p-3 bg-blue-600 text-white rounded-lg">Save</button>
+            </form>
           </div>
         </div>
       );
     }
 
+    // --- SWIPE PAGE ---
     function Swipe() {
       return (
         <div className="min-h-screen flex flex-col items-center justify-center p-4">
-          <h1 className="text-2xl font-bold">Welcome! Swipe UI coming soon.</h1>
-          <button onClick={() => supabase.auth.signOut()} className="mt-4 text-gray-500">Sign out</button>
+          <h1 className="text-2xl font-bold mb-4">Swipe UI Ready</h1>
+          <button onClick={() => supabase.auth.signOut()} className="text-blue-600 underline">Sign out</button>
         </div>
       );
     }
 
+    // --- MAIN APP COMPONENT ---
     function App() {
       const [session, setSession] = useState(null);
       const [loading, setLoading] = useState(true);
@@ -126,11 +113,10 @@
           setSession(data.session);
           setLoading(false);
         });
-        const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, session) => setSession(session));
-        return () => subscription.unsubscribe();
+        supabase.auth.onAuthStateChange((_e, session) => setSession(session));
       }, []);
 
-      if (loading) return <div>Loading...</div>;
+      if (loading) return <div className="p-10">Loading...</div>;
 
       return (
         <HashRouter>
@@ -144,6 +130,7 @@
       );
     }
 
+    // Mount to Root
     const root = ReactDOM.createRoot(document.getElementById('root'));
     root.render(<App />);
   </script>
